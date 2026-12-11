@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, setToken, Account, Conv, Memo, Project, Usage } from "./api";
-import AddAccount from "./AddAccount";
+import { api, setToken, Account, Conv, Project, Usage } from "./api";
 import Chat, { Msg } from "./Chat";
+import Settings from "./Settings";
 
 export default function App() {
   const [tok, setTok] = useState("");
-  setToken(tok);  // keep the API client in sync before children fetch
+  setToken(tok);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [usage, setUsage] = useState<Usage[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -15,108 +15,84 @@ export default function App() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [side, setSide] = useState(window.innerWidth > 700);
+  const [settings, setSettings] = useState(false);
   const [pname, setPname] = useState("");
-  const [mq, setMq] = useState("");
-  const [mres, setMres] = useState<Memo[]>([]);
 
-  const say = (content: string) => setMsgs(m => [...m, { role: "error", content }]);
-  const info = (content: string) => setMsgs(m => [...m, { role: "assistant", content }]);
-  const guard = async (fn: () => Promise<void>) => {
-    try { await fn(); setNote(""); } catch (e) { setNote((e as Error).message); }
-  };
+  const push = (m: Msg) => setMsgs(x => [...x, m]);
+  const guard = async (fn: () => Promise<void>) => { try { await fn(); setNote(""); } catch (e) { setNote((e as Error).message); } };
   const refresh = useCallback(() => guard(async () => {
-    setAccounts(await api.accounts());
-    setUsage(await api.usage());
-    setProjects(await api.projects());
-    setConvs(await api.convs(pid));
+    setAccounts(await api.accounts()); setUsage(await api.usage());
+    setProjects(await api.projects()); setConvs(await api.convs(pid));
   }), [pid]);
-  useEffect(() => { if (tok) { setToken(tok); refresh(); } }, [tok, refresh]);
+  useEffect(() => { if (tok) refresh(); }, [tok, refresh]);
   useEffect(() => {  // desktop launcher hands the token over automatically
-    type Bridge = { pywebview?: { api?: { get_token?: () => Promise<string> } } };
-    const load = () => (window as unknown as Bridge).pywebview?.api?.get_token?.().then(setTok);
+    type B = { pywebview?: { api?: { get_token?: () => Promise<string> } } };
+    const load = () => (window as unknown as B).pywebview?.api?.get_token?.().then(setTok);
     load();
     window.addEventListener("pywebviewready", load);
     return () => window.removeEventListener("pywebviewready", load);
   }, []);
 
   const send = async (message: string) => {
-    setMsgs(m => [...m, { role: "user", content: message }]);
+    push({ role: "user", content: message });
     setBusy(true);
     try {
       const r = await api.chat({ message, conversation_id: cid, project_id: pid });
       setCid(r.conversation_id);
       const meta = `${r.calls} appel(s) · ${r.cost.toFixed(4)} $ estimé` + (r.partial ? ` · partiel : ${r.error ?? ""}` : "")
         + " · " + r.steps.map(s => `${s.agent}→${s.provider}`).join(", ");
-      setMsgs(m => [...m, { role: "assistant", content: r.answer || r.error || "(vide)", meta }]);
+      push({ role: "assistant", content: r.answer || r.error || "(vide)", meta });
       refresh();
-    } catch (e) { say((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { push({ role: "error", content: (e as Error).message }); } finally { setBusy(false); }
   };
   const open = (id: number) => guard(async () => {
     setCid(id);
     setMsgs((await api.messages(id)).map(m => ({ role: m.role as Msg["role"], content: m.content })));
+    if (window.innerWidth <= 700) setSide(false);
   });
   const reset = () => { setCid(null); setMsgs([]); };
+  const upload = (f: File) => guard(async () => {
+    const r = await api.upload(f, projects.find(p => p.id === pid)?.name);
+    push({ role: "assistant", content: `📎 « ${f.name} » importé en mémoire (${r.chunks} fragment(s)). Posez vos questions dessus.` });
+  });
 
+  if (!tok) return (
+    <div className="main"><div className="hello">
+      <h1>UNIFIED AI</h1><div className="s">Démarrage…</div>
+      <div className="col" style={{ maxWidth: 320 }}><input type="password" placeholder="Jeton local (mode développeur)"
+        onBlur={e => setTok(e.target.value)} onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()} /></div>
+    </div></div>
+  );
   return (
     <>
-      <aside>
-        <h2>UNIFIED AI</h2>
-        {!tok && <input type="password" placeholder="Jeton local (mode développeur)"
-          onBlur={e => setTok(e.target.value)} onKeyDown={e => e.key === "Enter" && e.currentTarget.blur()} />}
-        {note && <div className="s err">{note}</div>}
-
-        <h3>Conversations</h3>
+      <aside className={`side ${side ? "" : "closed"}`}>
+        <div className="row"><span className="brand" style={{ flex: 1 }}>UNIFIED AI</span><button className="ghost" onClick={() => setSide(false)}>«</button></div>
+        <button className="primary" onClick={reset}>＋ Nouvelle conversation</button>
         <select value={pid ?? ""} onChange={e => { setPid(e.target.value ? +e.target.value : null); reset(); }}>
-          <option value="">Sans projet</option>
-          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          <option value="">Sans projet</option>{projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <input value={pname} placeholder="Nouveau projet + Entrée" onChange={e => setPname(e.target.value)}
+        <input value={pname} placeholder="＋ Nouveau projet (Entrée)" onChange={e => setPname(e.target.value)}
           onKeyDown={e => e.key === "Enter" && pname.trim() && guard(async () => { await api.addProject(pname.trim()); setPname(""); await refresh(); })} />
-        <button onClick={reset}>Nouvelle conversation</button>
-        {convs.map(c => (
-          <div key={c.id} className="s item" onClick={() => open(c.id)}>
-            {c.title || "(sans titre)"}
-            <button className="x" onClick={e => { e.stopPropagation(); guard(async () => { await api.delConv(c.id); if (cid === c.id) reset(); await refresh(); }); }}>×</button>
-          </div>
-        ))}
-
-        <h3>Comptes</h3>
-        {accounts.map(a => (
-          <div key={a.id} className="s">{a.provider} · {a.label} · {a.spent.toFixed(4)} $
-            <button className="x" onClick={() => guard(async () => { await api.delAccount(a.id); await refresh(); })}>Retirer</button>
-          </div>
-        ))}
-        {tok && <AddAccount onDone={refresh} />}
-
-        <h3>Optimisation</h3>
-        <button onClick={() => guard(async () => {
-          const h = await api.health();
-          info(h.length ? "Test des comptes :\n" + h.map(x => `${x.ok ? "✓" : "✗"} ${x.provider}/${x.label} · ${x.latency}s${x.error ? " · " + x.error : ""}`).join("\n") : "Aucun compte actif.");
-          await refresh();
-        })}>Tester les comptes</button>
-        <button onClick={() => guard(async () => {
-          const r = await api.report();
-          info("Rapport d'optimisation :\n" + r.providers.map(p => `${p.provider}: ${p.calls} appels, ${(p.error_rate * 100).toFixed(0)} % d'erreurs, ${p.avg_latency}s`).join("\n")
-            + `\nCache : ${r.cache.hits} réussites / ${r.cache.misses} échecs\n` + (r.tips.length ? r.tips.map(t => "• " + t).join("\n") : "Aucune recommandation pour l'instant."));
-        })}>Rapport d'optimisation</button>
-
-        <h3>Dépenses estimées</h3>
-        {usage.map((u, i) => <div key={i} className="s">{u.agent}/{u.model}: {u.tin}+{u.tout} tok, {u.cost.toFixed(4)} $</div>)}
-
-        <h3>Mémoire</h3>
-        <input placeholder="Rechercher" value={mq} onChange={e => setMq(e.target.value)}
-          onKeyDown={e => e.key === "Enter" && guard(async () => setMres(await api.search(mq)))} />
-        {mres.map(m => <div key={m.id} className="s">{m.content.slice(0, 120)}</div>)}
-        <input type="file" accept=".txt,.md,.csv,.json,.pdf,.docx" onChange={e => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (f) guard(async () => {
-            const r = await api.upload(f, projects.find(p => p.id === pid)?.name);
-            say(`Document importé : ${r.chunks} fragment(s)`);
-          });
-        }} />
+        <div className="convs">
+          {convs.map(c => (
+            <div key={c.id} className={`conv ${c.id === cid ? "on" : ""}`} onClick={() => open(c.id)}>
+              <span>{c.title || "(sans titre)"}</span>
+              <button className="ghost" title="Supprimer" onClick={e => { e.stopPropagation(); guard(async () => { await api.delConv(c.id); if (cid === c.id) reset(); await refresh(); }); }}>×</button>
+            </div>
+          ))}
+        </div>
+        {note && <div className="s err">{note}</div>}
+        <button onClick={() => setSettings(true)}>⚙ Paramètres et comptes</button>
       </aside>
-      <Chat msgs={msgs} busy={busy} onSend={send} />
+      <div className="main">
+        <div className="top">
+          {!side && <button className="ghost" onClick={() => setSide(true)}>☰</button>}
+          <span className="s">{accounts.filter(a => a.enabled).length} compte(s) actif(s)</span>
+        </div>
+        <Chat msgs={msgs} busy={busy} onSend={send} onFile={upload} noAccount={accounts.length === 0} onSettings={() => setSettings(true)} />
+      </div>
+      {settings && <Settings accounts={accounts} usage={usage} refresh={refresh} onClose={() => setSettings(false)} />}
     </>
   );
 }

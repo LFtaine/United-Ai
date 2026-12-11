@@ -41,7 +41,7 @@ export default function AddAccount({ onDone }: { onDone: () => void }) {
       <input placeholder="Nom du compte (facultatif)" value={label} onChange={e => setLabel(e.target.value)} />
       <input type="password" placeholder="2. Collez la clé ici" value={key} onChange={e => setKey(e.target.value)} />
       {weak && <div className="s err">Cette clé ne commence pas par « {sel.prefix} » : vérifiez-la.</div>}
-      <button onClick={submit} disabled={busy || !key.trim()}>{busy ? "Test en cours…" : "3. Ajouter et tester"}</button>
+      <button className="primary" onClick={submit} disabled={busy || !key.trim()}>{busy ? "Test en cours…" : "3. Ajouter et tester"}</button>
       {res && (res.ok
         ? <div className="s">✓ Compte opérationnel ({res.latency}s). La clé est enregistrée dans le Gestionnaire d'identifiants de Windows.</div>
         : <div className="s err">✗ Le test a échoué ({res.error ?? "erreur"}). Clé erronée, crédit absent ou quota atteint ?
