@@ -1,6 +1,9 @@
 import secrets as pysecrets
 import time
+import threading
 import webbrowser
+
+import httpx
 from pathlib import Path
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
@@ -12,6 +15,7 @@ from .connectors import ProviderError, RateLimited, default_connectors
 from .conversations import Conversations
 from .documents import extract_text
 from .orchestrator import BudgetExceeded, Orchestrator
+from . import updater
 from .providers_info import PROVIDER_INFO
 from .optimizer import TTLCache, report
 from .router import TIERS, NoAccountAvailable, Router
@@ -43,7 +47,7 @@ class DocIn(BaseModel):
     text: str = Field(max_length=1_000_000)
     project: str | None = None
 
-def create_app(db_path=":memory:", token=None, connectors=None, secret_store=None, max_calls=8):
+def create_app(db_path=":memory:", token=None, connectors=None, secret_store=None, max_calls=8, exit_fn=None, exit_delay=1.5):
     token = token or pysecrets.token_urlsafe(24)
     db = connect(db_path)
     acc = AccountManager(db, secret_store or SecretStore())
@@ -127,6 +131,24 @@ def create_app(db_path=":memory:", token=None, connectors=None, secret_store=Non
             return {"prompt": orch.improve_prompt(p.text)}
         except (BudgetExceeded, NoAccountAvailable) as e:
             raise HTTPException(503, str(e))
+
+    @app.get("/update/check", dependencies=[Depends(auth)])
+    def update_check():
+        return updater.check()
+
+    @app.post("/update/install", dependencies=[Depends(auth)])
+    def update_install():
+        info = updater.check()  # re-checked server-side: the client never chooses the URL
+        if info.get("error") or not info.get("available"):
+            raise HTTPException(409, info.get("error") or "Vous avez déjà la dernière version.")
+        try:
+            path = updater.fetch_installer(info)
+        except (ValueError, httpx.HTTPError) as e:
+            raise HTTPException(502, str(e))
+        updater.launch_installer(path)
+        if exit_fn:
+            threading.Timer(exit_delay, exit_fn).start()
+        return {"ok": True, "restarting": bool(exit_fn)}
 
     @app.post("/accounts/{aid}/test", dependencies=[Depends(auth)])
     def test_one(aid: str):

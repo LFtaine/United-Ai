@@ -14,4 +14,4 @@ Source: "..\dist\UnifiedAI\*"; DestDir: "{app}"; Flags: recursesubdirs ignorever
 Name: "{group}\UNIFIED AI"; Filename: "{app}\UnifiedAI.exe"
 Name: "{autodesktop}\UNIFIED AI"; Filename: "{app}\UnifiedAI.exe"
 [Run]
-Filename: "{app}\UnifiedAI.exe"; Description: "Lancer UNIFIED AI"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\UnifiedAI.exe"; Description: "Lancer UNIFIED AI"; Flags: nowait postinstall

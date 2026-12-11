@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, setToken, Account, Conv, Project, Usage } from "./api";
+import { api, setToken, Account, Conv, Project, UpdateInfo, Usage } from "./api";
 import Chat, { Msg } from "./Chat";
 import Settings from "./Settings";
 
@@ -17,6 +17,8 @@ export default function App() {
   const [note, setNote] = useState("");
   const [side, setSide] = useState(window.innerWidth > 700);
   const [settings, setSettings] = useState(false);
+  const [upd, setUpd] = useState<UpdateInfo | null>(null);
+  const [updating, setUpdating] = useState(false);
   const [pname, setPname] = useState("");
 
   const push = (m: Msg) => setMsgs(x => [...x, m]);
@@ -26,6 +28,7 @@ export default function App() {
     setProjects(await api.projects()); setConvs(await api.convs(pid));
   }), [pid]);
   useEffect(() => { if (tok) refresh(); }, [tok, refresh]);
+  useEffect(() => { if (tok) api.updateCheck().then(setUpd).catch(() => undefined); }, [tok]);
   useEffect(() => {  // desktop launcher hands the token over automatically
     type B = { pywebview?: { api?: { get_token?: () => Promise<string> } } };
     const load = () => (window as unknown as B).pywebview?.api?.get_token?.().then(setTok);
@@ -50,6 +53,13 @@ export default function App() {
     setCid(id);
     setMsgs((await api.messages(id)).map(m => ({ role: m.role as Msg["role"], content: m.content })));
     if (window.innerWidth <= 700) setSide(false);
+  });
+  const installUpdate = () => guard(async () => {
+    setUpdating(true);
+    try {
+      const r = await api.updateInstall();
+      push({ role: "assistant", content: r.restarting ? "Mise à jour en cours : l'application va se fermer puis se relancer toute seule." : "Mise à jour téléchargée : fermez puis relancez l'application." });
+    } finally { setUpdating(false); }
   });
   const reset = () => { setCid(null); setMsgs([]); };
   const upload = (f: File) => guard(async () => {
@@ -82,6 +92,7 @@ export default function App() {
             </div>
           ))}
         </div>
+        {upd?.available && <div className="banner"><div className="s">Mise à jour disponible (version {upd.latest}, vous avez {upd.current}).</div><button className="primary" disabled={updating} onClick={installUpdate}>{updating ? "Installation…" : "Mettre à jour"}</button></div>}
         {note && <div className="s err">{note}</div>}
         <button onClick={() => setSettings(true)}>⚙ Paramètres et comptes</button>
       </aside>

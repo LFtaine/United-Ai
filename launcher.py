@@ -9,12 +9,12 @@ def data_dir():
     d.mkdir(parents=True, exist_ok=True)
     return d
 
-def start_server(db_path, token=None):
+def start_server(db_path, token=None, exit_fn=None):
     token = token or secrets.token_urlsafe(24)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(create_app(db_path, token), host="127.0.0.1", port=port, log_config=None))
+    server = uvicorn.Server(uvicorn.Config(create_app(db_path, token, exit_fn=exit_fn), host="127.0.0.1", port=port, log_config=None))
     threading.Thread(target=server.run, daemon=True).start()
     for _ in range(100):
         if server.started:
@@ -33,7 +33,7 @@ def main():
     d = data_dir()
     try:
         import webview
-        server, port, token = start_server(str(d / "unified.db"))
+        server, port, token = start_server(str(d / "unified.db"), exit_fn=lambda: os._exit(0))
         webview.create_window("UNIFIED AI", f"http://127.0.0.1:{port}/", js_api=Bridge(token), width=1200, height=800)
         webview.start()
         server.should_exit = True

@@ -32,3 +32,6 @@ launcher.py : serveur local sur port libre + fenêtre native, jeton transmis aut
 
 ## Connexion par compte
 Claude et Gemini : aucune connexion par abonnement autorisée pour une application tierce (clés API uniquement). ChatGPT : « Sign in with ChatGPT » existe officiellement mais n'est pas encore implémenté (éligibilité à vérifier).
+
+## Mises à jour
+L'application interroge les Releases GitHub du dépôt (doit être PUBLIC), télécharge UnifiedAI-Setup.exe, vérifie (hôte autorisé, en-tête exécutable, SHA-256 si fourni), puis l'installe en silence et se relance. L'exécutable n'est pas signé numériquement.

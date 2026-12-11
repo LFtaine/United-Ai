@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { api, Account, Memo, Usage } from "./api";
+import { api, Account, Memo, UpdateInfo, Usage } from "./api";
 import AddAccount from "./AddAccount";
 
 type Props = { accounts: Account[]; usage: Usage[]; refresh: () => void; onClose: () => void };
-const TABS = { acc: "Comptes", cost: "Dépenses et optimisation", mem: "Mémoire" } as const;
+const TABS = { acc: "Comptes", cost: "Dépenses et optimisation", mem: "Mémoire", upd: "Mise à jour" } as const;
 
 export default function Settings({ accounts, usage, refresh, onClose }: Props) {
   const [tab, setTab] = useState<keyof typeof TABS>("acc");
   const [out, setOut] = useState("");
+  const [upd, setUpd] = useState<UpdateInfo | null>(null);
   const [mq, setMq] = useState("");
   const [mres, setMres] = useState<Memo[]>([]);
   const run = async (fn: () => Promise<string>) => { try { setOut(await fn()); } catch (e) { setOut((e as Error).message); } };
@@ -38,6 +39,14 @@ export default function Settings({ accounts, usage, refresh, onClose }: Props) {
               <button onClick={() => run(async () => { const r = await api.report();
                 return r.providers.map(p => `${p.provider} : ${p.calls} appels, ${(p.error_rate * 100).toFixed(0)} % d'erreurs, ${p.avg_latency}s`).join("\n")
                   + `\nCache : ${r.cache.hits} réussites / ${r.cache.misses} échecs\n` + (r.tips.length ? r.tips.map(t => "• " + t).join("\n") : "Aucune recommandation."); })}>Rapport d'optimisation</button>
+            </div>
+            {out && <div className="out">{out}</div>}
+          </>}
+          {tab === "upd" && <>
+            <p>Version installée : <b>{upd ? upd.current : "…"}</b></p>
+            <div className="row">
+              <button onClick={() => run(async () => { const u = await api.updateCheck(); setUpd(u); return u.error ?? (u.available ? `Nouvelle version disponible : ${u.latest}.` : "Vous avez la dernière version."); })}>Rechercher une mise à jour</button>
+              {upd?.available && <button className="primary" onClick={() => run(async () => { const r = await api.updateInstall(); return r.restarting ? "Installation lancée : l'application va se fermer puis se relancer toute seule." : "Mise à jour téléchargée : fermez puis relancez l'application."; })}>Installer maintenant</button>}
             </div>
             {out && <div className="out">{out}</div>}
           </>}
