@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UNIFIED AI</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--card:#f1f2f5;--ac:#4f46e5}
+@media(prefers-color-scheme:dark){:root{--bg:#111827;--fg:#f3f4f6;--card:#1f2937}}
+body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg);display:grid;grid-template-columns:290px 1fr;height:100vh}
+aside{background:var(--card);padding:12px;overflow:auto}main{display:flex;flex-direction:column;padding:12px;min-width:0}
+#log{flex:1;overflow:auto}.m{padding:8px 12px;margin:6px 0;border-radius:8px;background:var(--card);white-space:pre-wrap}
+.u{background:var(--ac);color:#fff}.s{font-size:12px;opacity:.7}h3{margin:14px 0 4px}
+input,select,button{font:inherit;padding:6px;margin:2px 0;width:100%;box-sizing:border-box}
+button{background:var(--ac);color:#fff;border:0;border-radius:6px;cursor:pointer}
+#row{display:flex;gap:6px}#row input{flex:1}#row button{width:90px}
+</style></head><body>
+<aside>
+<h2>UNIFIED AI</h2>
+<input id="tok" type="password" placeholder="Jeton local (affiché au lancement)">
+<h3>Conversations</h3><select id="proj"><option value="">Sans projet</option></select><input id="pname" placeholder="Nouveau projet + Entrée"><button id="new">Nouvelle conversation</button><div id="convs"></div>
+<h3>Comptes</h3><div id="accs"></div>
+<select id="prov"><option>anthropic</option><option>openai</option><option>gemini</option></select>
+<input id="lab" placeholder="Nom du compte"><input id="key" type="password" placeholder="Clé API">
+<button id="add">Ajouter</button>
+<h3>Dépenses estimées</h3><div id="use" class="s"></div>
+<h3>Mémoire</h3><input id="mq" placeholder="Rechercher"><div id="mres" class="s"></div>
+<input id="file" type="file" accept=".txt,.md,.csv,.json"><div class="s">Import texte uniquement (PDF/Word : à faire)</div>
+</aside>
+<main><div id="log"></div>
+<div id="row"><input id="msg" placeholder="Votre demande…"><button id="send">Envoyer</button></div></main>
+<script>
+const $=id=>document.getElementById(id);
+const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
+async function api(p,o={}){const r=await fetch(p,{...o,headers:{"X-Token":$("tok").value,"Content-Type":"application/json"}});
+ if(!r.ok)throw new Error(r.status===401?"Jeton invalide":"Erreur "+r.status);return r.json()}
+function say(x,c){const e=el("div",x,"m "+(c||""));$("log").append(e);$("log").scrollTop=1e9;return e}
+async function refresh(){try{
+ const a=await api("/accounts");$("accs").replaceChildren(...a.map(x=>{const d=el("div",`${x.provider} · ${x.label} · ${x.spent.toFixed(4)} $ `,"s");
+  const b=el("button","Retirer");b.style.width="auto";b.onclick=async()=>{await api("/accounts/"+x.id,{method:"DELETE"});refresh()};d.append(b);return d}));
+ const u=await api("/usage");$("use").replaceChildren(...u.map(x=>el("div",`${x.agent}/${x.model}: ${x.tin}+${x.tout} tok, ${x.cost.toFixed(4)} $`)))
+}catch(e){}}
+$("add").onclick=async()=>{try{await api("/accounts",{method:"POST",body:JSON.stringify({provider:$("prov").value,label:$("lab").value,api_key:$("key").value})});$("key").value="";refresh()}catch(e){say(e.message)}};
+async function send(){const t=$("msg").value.trim();if(!t)return;$("msg").value="";say(t,"u");const w=say("…");
+ try{const r=await api("/chat",{method:"POST",body:JSON.stringify({message:t,conversation_id:cid,project_id:$("proj").value?+$("proj").value:null})});
+  w.textContent=r.answer||r.error||"(vide)";w.append(el("div",`${r.calls} appel(s) · ${r.cost.toFixed(4)} $ estimé`+(r.partial?" · résultat partiel: "+(r.error||""):"")+" · "+r.steps.map(s=>s.agent+"→"+s.provider).join(", "),"s"));cid=r.conversation_id;loadConvs();refresh()
+ }catch(e){w.textContent=e.message}}
+$("send").onclick=send;$("msg").onkeydown=e=>{if(e.key==="Enter")send()};
+$("mq").onchange=async()=>{try{const r=await api("/memory/search?q="+encodeURIComponent($("mq").value));$("mres").replaceChildren(...r.map(x=>el("div",x.content.slice(0,120))))}catch(e){say(e.message)}};
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await api("/documents",{method:"POST",body:JSON.stringify({name:f.name,text:await f.text()})});say(`Document importé : ${r.chunks} fragment(s)`)}catch(x){say(x.message)}};
+let cid=null;
+async function loadProjects(){try{const p=await api("/projects");$("proj").replaceChildren(el("option","Sans projet"),...p.map(x=>{const o=el("option",x.name);o.value=x.id;return o}));$("proj").firstChild.value=""}catch(e){}}
+async function loadConvs(){try{const q=$("proj").value?"?project_id="+$("proj").value:"";const c=await api("/conversations"+q);
+ $("convs").replaceChildren(...c.map(x=>{const d=el("div",x.title||"(sans titre)","s");d.style.cursor="pointer";d.style.padding="3px 0";
+  d.onclick=async()=>{cid=x.id;$("log").replaceChildren();for(const m of await api(`/conversations/${x.id}/messages`))say(m.content,m.role==="user"?"u":"")};
+  const b=el("button","×");b.style.width="auto";b.style.marginLeft="6px";b.onclick=async e=>{e.stopPropagation();await api("/conversations/"+x.id,{method:"DELETE"});if(cid===x.id){cid=null;$("log").replaceChildren()}loadConvs()};d.append(b);return d}))}catch(e){}}
+$("new").onclick=()=>{cid=null;$("log").replaceChildren()};$("proj").onchange=loadConvs;
+$("pname").onkeydown=async e=>{if(e.key==="Enter"&&$("pname").value.trim()){await api("/projects",{method:"POST",body:JSON.stringify({name:$("pname").value.trim()})});$("pname").value="";loadProjects()}};
+$("tok").onchange=()=>{loadProjects();loadConvs();refresh()};
+</script></body></html>

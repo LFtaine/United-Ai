@@ -1,0 +1,12 @@
+:root{--bg:#fff;--fg:#1a1a1a;--card:#f1f2f5;--ac:#4f46e5}
+@media(prefers-color-scheme:dark){:root{--bg:#111827;--fg:#f3f4f6;--card:#1f2937}}
+#root{display:grid;grid-template-columns:300px 1fr;height:100vh}
+body{margin:0;font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+aside{background:var(--card);padding:12px;overflow:auto}main{display:flex;flex-direction:column;padding:12px;min-width:0}
+.log{flex:1;overflow:auto}.m{padding:8px 12px;margin:6px 0;border-radius:8px;background:var(--card);white-space:pre-wrap}
+.m.user{background:var(--ac);color:#fff}.m.error{color:#dc2626}.s{font-size:12px;opacity:.8}.err{color:#dc2626;opacity:1}h3{margin:14px 0 4px}
+.item{cursor:pointer;padding:3px 0}
+input,select,button{font:inherit;padding:6px;margin:2px 0;width:100%;box-sizing:border-box}
+button{background:var(--ac);color:#fff;border:0;border-radius:6px;cursor:pointer}button:disabled{opacity:.5}
+button.x{width:auto;margin-left:6px;padding:1px 6px}
+.row{display:flex;gap:6px}.row input{flex:1}.row button{width:90px}

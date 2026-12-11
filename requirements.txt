@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+httpx
+keyring
+pypdf
+python-docx
+python-multipart

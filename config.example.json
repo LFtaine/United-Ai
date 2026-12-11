@@ -1,0 +1,1 @@
+{"max_calls_per_task": 8, "tiers": {"anthropic": {"cheap": "claude-haiku-5-5", "strong": "claude-sonnet-5-5"}}, "note": "No secrets here. Keys go to Windows Credential Manager."}
