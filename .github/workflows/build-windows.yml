@@ -1,5 +1,7 @@
 name: Build UNIFIED AI for Windows
 on: [workflow_dispatch, push]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -12,3 +14,9 @@ jobs:
       - run: pyinstaller --noconfirm --windowed --name UnifiedAI --collect-all webview --collect-all docx --hidden-import keyring.backends.Windows --add-data "unified_ai/static;unified_ai/static" launcher.py
       - uses: actions/upload-artifact@v4
         with: { name: UnifiedAI-Windows, path: dist/UnifiedAI }
+      - name: Zip and publish release
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          Compress-Archive -Path dist/UnifiedAI -DestinationPath UnifiedAI-Windows.zip
+          gh release create "build-${{ github.run_number }}" UnifiedAI-Windows.zip --title "UnifiedAI build ${{ github.run_number }}" --notes "Dezippez et lancez UnifiedAI.exe (non signe : SmartScreen peut avertir)."
