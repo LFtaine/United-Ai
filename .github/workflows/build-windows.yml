@@ -14,9 +14,14 @@ jobs:
       - run: pyinstaller --noconfirm --windowed --name UnifiedAI --collect-all webview --collect-all docx --hidden-import keyring.backends.Windows --add-data "unified_ai/static;unified_ai/static" launcher.py
       - uses: actions/upload-artifact@v4
         with: { name: UnifiedAI-Windows, path: dist/UnifiedAI }
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\unifiedai.iss
       - name: Zip and publish release
         shell: pwsh
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           Compress-Archive -Path dist/UnifiedAI -DestinationPath UnifiedAI-Windows.zip
-          gh release create "build-${{ github.run_number }}" UnifiedAI-Windows.zip --title "UnifiedAI build ${{ github.run_number }}" --notes "Dezippez et lancez UnifiedAI.exe (non signe : SmartScreen peut avertir)."
+          gh release create "build-${{ github.run_number }}" UnifiedAI-Windows.zip installer_out/UnifiedAI-Setup.exe --title "UnifiedAI build ${{ github.run_number }}" --notes "Dezippez et lancez UnifiedAI.exe (non signe : SmartScreen peut avertir)."
