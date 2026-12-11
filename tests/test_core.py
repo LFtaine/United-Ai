@@ -215,3 +215,18 @@ def test_api_health_report_and_prompt_improver():
     assert {s["provider"] for s in rep["providers"]} == {"anthropic", "nvidia"} and "tips" in rep
     assert c.post("/optimize/prompt", json={"text": "fais un truc"}, headers=h).json()["prompt"]
     assert c.get("/optimize/report").status_code == 401
+
+def test_provider_wizard_endpoints(monkeypatch):
+    import webbrowser
+    opened = []
+    monkeypatch.setattr(webbrowser, "open", lambda u: opened.append(u))
+    c = TestClient(create_app(token="t", connectors=conns()))
+    h = {"X-Token": "t"}
+    plist = c.get("/providers", headers=h).json()
+    assert {p["id"] for p in plist} == {"anthropic", "openai", "gemini", "nvidia"}
+    assert all(p["url"].startswith("https://") and len(p["steps"]) >= 3 for p in plist)
+    assert c.post("/providers/nvidia/open", headers=h).status_code == 200 and opened == [plist[3]["url"]]
+    assert c.post("/providers/evil/open", headers=h).status_code == 404
+    aid = c.post("/accounts", json={"provider": "gemini", "label": "g", "api_key": "k"}, headers=h).json()["id"]
+    assert c.post(f"/accounts/{aid}/test", headers=h).json()["ok"] is True
+    assert c.post("/accounts/nope/test", headers=h).status_code == 404

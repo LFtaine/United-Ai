@@ -21,6 +21,7 @@ Mode développeur : `python run.py` (navigateur) ; mode application : `launcher.
 | Import PDF (texte) / DOCX / texte | oui | oui | — |
 | NVIDIA (API hébergée compatible OpenAI) : connecteur + 10 comptes ; modèles Nemotron 3 Ultra (fort) / 3.5 Lightning (économique) | oui | mock/URL testés | non (clé requise) |
 | Outils d'optimisation : compression de prompt, cache persistant (24 h), routage adaptatif (erreurs/latence), test des comptes, rapport + recommandations, amélioration de prompt (API) | oui | oui | non |
+| Assistant guidé d'ajout de compte (ouvre la page de clé du fournisseur, colle, teste) | oui | endpoints testés, UI non testée dans un navigateur | non |
 | API FastAPI locale avec jeton | oui | oui | — |
 | Connecteurs Anthropic/OpenAI/Gemini (API) | oui | non | non (clés requises) |
 ## À faire
@@ -28,3 +29,6 @@ Vrais embeddings, résumés auto de documents, OCR des PDF scannés, enveloppe T
 
 ## Application de bureau
 launcher.py : serveur local sur port libre + fenêtre native, jeton transmis automatiquement. Serveur et jeton testés ; la fenêtre native et le .exe ne sont PAS testés (compilation via GitHub Actions, voir INSTALLATION.md).
+
+## Connexion par compte
+Claude et Gemini : aucune connexion par abonnement autorisée pour une application tierce (clés API uniquement). ChatGPT : « Sign in with ChatGPT » existe officiellement mais n'est pas encore implémenté (éligibilité à vérifier).

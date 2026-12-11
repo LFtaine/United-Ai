@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, setToken, Account, Conv, Memo, Project, Usage } from "./api";
+import AddAccount from "./AddAccount";
 import Chat, { Msg } from "./Chat";
 
 export default function App() {
   const [tok, setTok] = useState("");
+  setToken(tok);  // keep the API client in sync before children fetch
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [usage, setUsage] = useState<Usage[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -13,7 +15,6 @@ export default function App() {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  const [form, setForm] = useState({ provider: "anthropic", label: "", key: "" });
   const [pname, setPname] = useState("");
   const [mq, setMq] = useState("");
   const [mres, setMres] = useState<Memo[]>([]);
@@ -85,12 +86,7 @@ export default function App() {
             <button className="x" onClick={() => guard(async () => { await api.delAccount(a.id); await refresh(); })}>Retirer</button>
           </div>
         ))}
-        <select value={form.provider} onChange={e => setForm({ ...form, provider: e.target.value })}>
-          <option>anthropic</option><option>openai</option><option>gemini</option><option>nvidia</option>
-        </select>
-        <input placeholder="Nom du compte" value={form.label} onChange={e => setForm({ ...form, label: e.target.value })} />
-        <input type="password" placeholder="Clé API" value={form.key} onChange={e => setForm({ ...form, key: e.target.value })} />
-        <button onClick={() => guard(async () => { await api.addAccount(form.provider, form.label, form.key); setForm({ ...form, key: "" }); await refresh(); })}>Ajouter</button>
+        {tok && <AddAccount onDone={refresh} />}
 
         <h3>Optimisation</h3>
         <button onClick={() => guard(async () => {

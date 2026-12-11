@@ -5,6 +5,7 @@ export type Conv = { id: number; title: string; project_id: number | null };
 export type Step = { agent: string; provider: string; model: string; account: string };
 export type ChatResult = { answer: string; partial: boolean; error?: string; calls: number; cost: number; steps: Step[]; conversation_id: number };
 export type Health = { id: string; provider: string; label: string; ok: boolean; latency: number; error: string | null };
+export type ProviderInfo = { id: string; label: string; url: string; prefix: string; note: string; steps: string[] };
 export type Report = { providers: { provider: string; calls: number; error_rate: number; avg_latency: number }[]; cache: { hits: number; misses: number }; tips: string[] };
 export type Memo = { id: number; content: string };
 
@@ -31,6 +32,9 @@ export const api = {
   messages: (id: number) => call<{ role: string; content: string }[]>(`/conversations/${id}/messages`),
   delConv: (id: number) => call<unknown>(`/conversations/${id}`, { method: "DELETE" }),
   chat: (b: { message: string; conversation_id: number | null; project_id: number | null }) => post<ChatResult>("/chat", b),
+  providers: () => call<ProviderInfo[]>("/providers"),
+  openProvider: (id: string) => post<{ ok: boolean }>(`/providers/${id}/open`, {}),
+  testAccount: (id: string) => post<Health>(`/accounts/${id}/test`, {}),
   health: () => post<Health[]>("/accounts/test-all", {}),
   report: () => call<Report>("/optimize/report"),
   search: (q: string) => call<Memo[]>(`/memory/search?q=${encodeURIComponent(q)}`),

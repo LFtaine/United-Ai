@@ -10,3 +10,4 @@ input,select,button{font:inherit;padding:6px;margin:2px 0;width:100%;box-sizing:
 button{background:var(--ac);color:#fff;border:0;border-radius:6px;cursor:pointer}button:disabled{opacity:.5}
 button.x{width:auto;margin-left:6px;padding:1px 6px}
 .row{display:flex;gap:6px}.row input{flex:1}.row button{width:90px}
+.steps{padding-left:18px;margin:6px 0}

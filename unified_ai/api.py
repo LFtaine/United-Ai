@@ -1,5 +1,6 @@
 import secrets as pysecrets
 import time
+import webbrowser
 from pathlib import Path
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
@@ -11,6 +12,7 @@ from .connectors import ProviderError, RateLimited, default_connectors
 from .conversations import Conversations
 from .documents import extract_text
 from .orchestrator import BudgetExceeded, Orchestrator
+from .providers_info import PROVIDER_INFO
 from .optimizer import TTLCache, report
 from .router import TIERS, NoAccountAvailable, Router
 from .storage import Memory, SecretStore, connect
@@ -125,6 +127,25 @@ def create_app(db_path=":memory:", token=None, connectors=None, secret_store=Non
             return {"prompt": orch.improve_prompt(p.text)}
         except (BudgetExceeded, NoAccountAvailable) as e:
             raise HTTPException(503, str(e))
+
+    @app.post("/accounts/{aid}/test", dependencies=[Depends(auth)])
+    def test_one(aid: str):
+        a = next((x for x in acc.list() if x["id"] == aid), None)
+        if not a:
+            raise HTTPException(404, "account not found")
+        return _ping(a)
+
+    @app.get("/providers", dependencies=[Depends(auth)])
+    def providers():
+        return [{"id": k, **v} for k, v in PROVIDER_INFO.items()]
+
+    @app.post("/providers/{pid}/open", dependencies=[Depends(auth)])
+    def open_provider(pid: str):
+        info = PROVIDER_INFO.get(pid)
+        if not info:
+            raise HTTPException(404, "unknown provider")
+        webbrowser.open(info["url"])  # whitelisted URLs only, opened on the user's own machine
+        return {"ok": True}
 
     @app.post("/projects", dependencies=[Depends(auth)])
     def add_project(p: ProjectIn):
