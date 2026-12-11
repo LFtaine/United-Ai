@@ -19,6 +19,9 @@ class AccountManager:
         n = self.db.execute("SELECT COUNT(*) FROM accounts WHERE provider=?", (provider,)).fetchone()[0]
         if n >= MAX_PER_PROVIDER:
             raise AccountError(f"max {MAX_PER_PROVIDER} accounts for {provider}")
+        api_key = api_key.strip().strip("\"'").strip()
+        if api_key.lower().startswith("bearer "):
+            api_key = api_key[7:].strip()
         aid = uuid.uuid4().hex[:8]
         self.secrets.set(aid, api_key)
         self.db.execute("INSERT INTO accounts(id,provider,label,monthly_budget) VALUES(?,?,?,?)",

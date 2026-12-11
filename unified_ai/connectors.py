@@ -1,5 +1,17 @@
 from dataclasses import dataclass
+import re
 import httpx
+
+_SECRET = re.compile(r"(sk-ant-|sk-|AIza|nvapi-)[A-Za-z0-9_\-\*\.]{6,}")
+
+def _safe_message(r):
+    """Provider's own error text (e.g. 'credit balance too low'), with key-like strings redacted."""
+    try:
+        e = r.json().get("error")
+        m = e.get("message") if isinstance(e, dict) else e
+    except Exception:
+        return ""
+    return _SECRET.sub("***", str(m or ""))[:200]
 
 @dataclass
 class Result:
@@ -29,8 +41,9 @@ class Connector:
             except ValueError:
                 ra = 60
             raise RateLimited(ra)
-        if r.status_code >= 400:  # body deliberately not included (no secret leakage)
-            raise ProviderError(f"{self.provider} HTTP {r.status_code}")
+        if r.status_code >= 400:
+            msg = _safe_message(r)
+            raise ProviderError(f"{self.provider} HTTP {r.status_code}" + (f" : {msg}" if msg else ""))
         return r.json()
 
 class AnthropicConnector(Connector):

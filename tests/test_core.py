@@ -230,3 +230,18 @@ def test_provider_wizard_endpoints(monkeypatch):
     aid = c.post("/accounts", json={"provider": "gemini", "label": "g", "api_key": "k"}, headers=h).json()["id"]
     assert c.post(f"/accounts/{aid}/test", headers=h).json()["ok"] is True
     assert c.post("/accounts/nope/test", headers=h).status_code == 404
+
+def test_provider_error_message_is_surfaced_and_redacted(monkeypatch):
+    import httpx
+    from unified_ai import connectors
+    body = {"error": {"message": "API key not valid: AIzaSyABCDEFGHIJKLMNOPQRST. Please pass a valid API key."}}
+    monkeypatch.setattr(connectors.httpx, "post", lambda *a, **k: httpx.Response(400, json=body))
+    with pytest.raises(connectors.ProviderError) as e:
+        connectors.GeminiConnector().complete("m", "s", "p", "AIzaSyABCDEFGHIJKLMNOPQRST")
+    assert "HTTP 400" in str(e.value) and "API key not valid" in str(e.value) and "AIzaSyABC" not in str(e.value)
+
+def test_key_normalization(env):
+    _, acc, _ = env
+    aid = acc.add("openai", "o", '  "sk-abc123"  ')
+    assert acc.key(aid) == "sk-abc123"
+    assert acc.key(acc.add("openai", "o2", "Bearer sk-zzz999")) == "sk-zzz999"
